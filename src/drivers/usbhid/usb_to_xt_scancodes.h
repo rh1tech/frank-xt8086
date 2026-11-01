@@ -51,7 +51,11 @@ static const usb_to_xt conversion[] = {
     [ 15] = { "\x26"          , "\xa6"           }, // L
     [ 51] = { "\x27"          , "\xa7"           }, // ; :
     [ 52] = { "\x28"          , "\xa8"           }, // ' "
-    [ 50] = { "\x00"          , "\x80"           }, // non-US-1
+    // ISO keyboards put a second key here, next to Enter, for \|. A US
+    // XT scancode set has only one such key (0x2b, above); aliasing this
+    // one to it is what makes an ISO board's \| key work under a
+    // US-mapped guest rather than sending nothing.
+    [ 50] = { "\x2b"          , "\xab"           }, // non-US-1 (\\ |)
     [ 40] = { "\x1c"          , "\x9c"           }, // Enter
     [225] = { "\x2a"          , "\xaa"           }, // LShift
     [ 29] = { "\x2c"          , "\xac"           }, // Z
@@ -116,6 +120,11 @@ static const usb_to_xt conversion[] = {
     [ 72] = { "\xe1\x1d\x45\xe1\x9d\xc5", ""     }, // Pause
     [227] = { "\xe0\x5b"      , "\xe0\xdb"       }, // LWin
     [231] = { "\xe0\x5c"      , "\xe0\xdc"       }, // RWin
+    // The other ISO-only key, HID usage 100 -- some 105-key boards put
+    // it near Left Shift rather than next to Enter. Same reasoning as
+    // usage 50 above: alias it to the one XT backslash scancode rather
+    // than leave it dead.
+    [100] = { "\x2b"          , "\xab"           }, // non-US-2 (\\ |)
 };
 
 #endif // USB_TO_XT_SCANCODES_H
