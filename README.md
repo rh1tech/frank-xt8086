@@ -1,19 +1,22 @@
 # frank-xt8086
 
-Firmware for the **xt8086 beta** board: an RP2350B acting as the entire
-chipset — memory, video, timer, interrupt controller, DMA, floppy, IDE,
-serial — for a real Intel 8086 sitting next to it on the same PCB.
+Firmware for the **xt8086 beta** board. An RP2350B plays the entire
+chipset (memory, video, timer, interrupt controller, DMA, floppy, IDE,
+serial) for a real Intel 8086 or NEC V20 on the same PCB.
 
-The 8086 is not emulated. It fetches, it drives ALE and RD and WR, and a
-PIO state machine on the RP2350B answers every bus cycle within a wait
-state. Everything the CPU thinks it is talking to is software.
+The 8086 is not emulated. It fetches, it drives ALE, RD and WR, and a PIO
+state machine on the RP2350B answers every bus cycle within a wait state.
+Everything the CPU thinks it is talking to is software.
+
+Written by Mikhail Matveev, <xtreme@rh1.tech>, https://rh1.tech.
+Copyright (c) 2026.
 
 ![GLaBIOS booting DR-DOS](docs/screenshots/boot.png)
 
-Ported from the [RP8086](https://github.com/rh1tech/RP8086) prototype,
-which ran the same idea on a WeAct RP2350B module wired to a breadboarded
-8086. The logic is that firmware's; the structure, the pin map, the
-toolchain and the console are this board's.
+It grew out of the [RP8086](https://github.com/xtremespb/RP8086)
+prototype, which ran the same idea on a WeAct RP2350B module wired to a
+breadboarded 8086. The logic started there; the structure, the pin map,
+the toolchain and the console belong to this board.
 
 ## Quick start
 
@@ -28,8 +31,12 @@ make hooks          # once, per clone
 
 | Part | Model | Notes |
 |------|-------|-------|
-| RAM | 736 KB | in the external QSPI PSRAM |
-| Video | CGA / Tandy | MC6845 CRTC, 64 colours out of a 6-bit ladder |
+| RAM | 736 KB | in the external QSPI PSRAM; 640 KB with an EGA/VGA or Hercules card |
+| Video | CGA / Tandy, Hercules, EGA/VGA | MC6845 CRTC, 64 colours out of a 6-bit ladder; the EGA/VGA card brings its own video BIOS at 0xC0000 |
+| Sound | PC speaker, AdLib (OPL2) | mixed into a stereo PWM DAC |
+| RTC | MC146818 CMOS | backed by the board's DS3231 |
+| Mouse | Microsoft serial | a USB mouse, on COM1 |
+| Card | DOS drive H: | the microSD itself, through a network-redirector driver |
 | PIC | 8259A | |
 | PIT | 8253 | |
 | DMA | 8237A | |
@@ -40,6 +47,69 @@ make hooks          # once, per clone
 
 Disk images are chosen in SETUP and stored on the card; see
 `src/ui/setup_menu.c`.
+
+## Using the board
+
+### Connecting it
+
+- **HDMI** on J12, or **VGA** on J11. Both are live at once; the picture
+  is 640x480.
+- **Sound** comes out of the 3.5 mm jack, the HDMI audio and the on-board
+  speaker, in stereo.
+- **microSD** in J4, FAT32. The firmware keeps everything under `/XT/`.
+- **USB keyboard and mouse** on the board's USB host port. The mouse
+  becomes a Microsoft serial mouse on COM1 (load `CTMOUSE` or any other
+  serial-mouse driver in DOS).
+- The **Debug Probe** on J6 for flashing and debugging.
+
+### The card
+
+Everything lives in `/XT/` on the card:
+
+| File | What |
+|------|------|
+| `/XT/fdd0.img`, `/XT/fdd1.img` | floppy images for A: and B: (the defaults; any `.img` can be chosen) |
+| `/XT/hdd0.img` | the hard disk image for C: |
+| `/XT/xt8086.cfg` | the settings SETUP saves |
+| `/XT/SETCLOCK.COM`, `/XT/SETRTC.COM` | written by the firmware at every boot; see below |
+
+With no card, or nothing chosen, drive A: falls back to the built-in
+bootOS, so the machine always reaches a prompt of some kind.
+
+### Starting up
+
+The splash screen reports what the firmware found (CPU, RAM, card,
+images) and waits four seconds. **DEL** opens SETUP; any other key boots
+at once; with no key it boots by itself, so a board with no keyboard
+still reaches the BIOS.
+
+### Keys
+
+| Key | What it does |
+|-----|--------------|
+| DEL on the splash | SETUP |
+| Win+F11 | The drive menu: change or eject floppies and the hard disk while the machine runs |
+| Win+F12 | SETUP, over the running machine |
+
+The Win key never reaches the guest, so neither chord interferes with
+DOS or a program. Everything else goes to the 8086 as XT scancodes.
+
+### SETUP
+
+Up and Down move, Enter picks or changes, Esc leaves without saving.
+
+| Item | What it does |
+|------|--------------|
+| CPU frequency | 1, 4.77, 6 or 8 MHz |
+| Video card | CGA/Tandy, Hercules or EGA/VGA |
+| CGA monitor | Auto, RGB or composite colours |
+| Sound | PC speaker and AdLib on or off |
+| Date and time | Sets the battery-backed clock |
+| Floppy A:, Floppy B:, Hard disk C: | Opens a file browser on the card to pick an `.img` |
+| Save and exit | Writes `/XT/xt8086.cfg` and restarts the 8086 with the new settings |
+
+In the drive menu (Win+F11), Enter changes an image, DEL ejects it, and
+changes take effect immediately without a restart.
 
 ## Layout
 
@@ -230,7 +300,7 @@ ejected the drive, and that was the only way to eject at all.
 
 Carried over from the prototype and not yet addressed:
 
-- **167 compiler warnings.** Two are worth fixing first: `i8259_read()`
+- **About 180 compiler warnings.** Two are worth fixing first: `i8259_read()`
   and `i8272_readport()` both reach the end of a non-void function, which
   is undefined behaviour on a path the BIOS can take.
 - The chip models have no bounds checks on register indices.
@@ -314,9 +384,39 @@ own hooks. That is why CI is the real gate and the hooks are the fast
 feedback — and why `build.sh` prints a one-line reminder until they are
 installed.
 
+## Author
+
+frank-xt8086 is written by **Mikhail Matveev**, <xtreme@rh1.tech>,
+https://rh1.tech. Copyright (c) 2026.
+
+## Credits
+
+- [RP8086](https://github.com/xtremespb/RP8086): the prototype this firmware
+  grew from.
+- [pico-286](https://github.com/xrip/pico-286) by xrip: the emu8950 OPL2
+  port, the AdLib timer approach and the DOS drive redirector's
+  filesystem logic.
+- [frank-386](https://github.com/rh1tech/frank-386) (formerly murm386),
+  built on [Tiny386](https://github.com/hchunhui/tiny386) by Chunhui He:
+  the EGA/VGA card and its planar renderer, after QEMU's.
+- [emu8950](https://github.com/digital-sound-antiques/emu8950) by Digital
+  Sound Antiques: the OPL2 synthesis.
+- [VGABios](https://github.com/qemu/vgabios), the LGPL Plex86/Bochs video
+  BIOS, rebuilt here for an 8086.
+- [GLaBIOS](https://github.com/640-KB/GLaBIOS) by 640KB, the system BIOS.
+- [XTIDE Universal BIOS](https://www.xtideuniversalbios.org/), the hard
+  disk BIOS.
+- [bootOS](https://github.com/nanochess/bootOS) by Óscar Toledo G., the
+  fallback boot sector.
+- [FatFs](http://elm-chan.org/fsw/ff/) by ChaN and
+  [pico_fatfs_test](https://github.com/elehobica/pico_fatfs_test) by
+  Elehobica: the file system and the SD card driver.
+- [Pico SDK](https://github.com/raspberrypi/pico-sdk) and
+  [TinyUSB](https://github.com/hathach/tinyusb).
+
 ## Licence
 
-GPL-3.0-or-later.
+GPL-3.0-or-later. Copyright (c) 2026 Mikhail Matveev.
 
 Third-party code keeps its own terms: FatFs (ChaN, BSD-style), the SD card
 and VGA drivers, and the three ROM images in `roms/` — GLaBIOS (GPL-3.0),

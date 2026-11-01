@@ -36,3 +36,7 @@ out/
 # A working copy of the card's contents, for building disk images. Several
 # hundred megabytes of someone else's data and not ours to version.
 sd/
+
+# Local assistant settings: never part of the project.
+.claude/
+CLAUDE.md
