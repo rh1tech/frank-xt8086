@@ -55,9 +55,9 @@ from the WeAct RP2350B module the prototype ran on.
 | 41    | SD CD/DAT3 / ~CS | J4 |
 | 42    | SD CLK / SCK | J4 |
 | 43    | SD CMD / MOSI | J4 |
-| 44    | UART0 TX | J1 pin 1 |
-| 45    | UART0 RX | J1 pin 3 |
-| 46    | Speaker | JP1 HDMI audio, JP2 jack, JP3 buzzer |
+| 44    | Audio R (PWM_R) | R7/C96 → U20B (LM358) → jack R, HDMI R, PAM8403 mix. UART0 TX instead with `UART_CONSOLE=ON` |
+| 45    | — | Not connected. UART0 RX with `UART_CONSOLE=ON` |
+| 46    | Audio L (PWM_L) | R6/C95 → U20A (LM358) → jack L, HDMI L, PAM8403 mix |
 | 47    | PSRAM ~CS | U8 ESP-PSRAM64H, XIP CS1, 10k pull-up |
 
 Note the two traps the prototype's pin map would have walked into here:

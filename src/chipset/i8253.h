@@ -122,6 +122,10 @@ __force_inline static void i8253_write(const uint16_t port_number, const uint8_t
             channel->latch_mode = 0;
             channel->byte_toggle = 0;
             channel->start_timestamp_us = 0;
+
+            // The speaker only sounds in the square-wave mode; see
+            // audio_speaker_mode().
+            if ((data >> 6) == 2) audio_speaker_mode(mode);
         }
     }
 }

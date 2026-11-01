@@ -69,6 +69,14 @@ set(PSRAM_SPEED 166 CACHE STRING "Ceiling for the QSPI PSRAM clock, MHz")
 # every frame. See src/ui/console.h.
 option(SERIAL_CONSOLE "Mirror the text screen over UART0 and accept keys" OFF)
 
+# UART0 on GP44/45. Off by default: on this board GP44 is the right audio
+# channel (PWM_R), and a UART there plays every printf as crackle. See
+# src/core/xt8086.h.
+option(UART_CONSOLE "Console on UART0 (GP44/45); audio drops to mono" OFF)
+if(SERIAL_CONSOLE AND NOT UART_CONSOLE)
+    message(FATAL_ERROR "SERIAL_CONSOLE needs UART_CONSOLE=ON")
+endif()
+
 # Bring-up only: a pin that goes low on an access to unmapped address
 # space. Unset by default because this board has no pin to spare — see
 # src/core/xt8086.h.
@@ -166,6 +174,10 @@ if(SERIAL_CONSOLE)
     target_compile_definitions(frank-xt8086 PRIVATE SERIAL_CONSOLE=1)
 endif()
 
+if(UART_CONSOLE)
+    target_compile_definitions(frank-xt8086 PRIVATE UART_CONSOLE=1)
+endif()
+
 if(BUS_TRACE_PIN)
     target_compile_definitions(frank-xt8086 PRIVATE BUS_TRACE_PIN=${BUS_TRACE_PIN})
 endif()
@@ -205,8 +217,13 @@ target_link_libraries(frank-xt8086 PRIVATE
 # UART only. The USB controller is a HID host so a keyboard and mouse can
 # be plugged in, and it cannot simultaneously enumerate as a CDC device.
 # That was a real cost on the prototype board, which had no UART header;
-# here J1 is right there and there is no trade to make.
-pico_enable_stdio_uart(frank-xt8086 1)
+# the J1 board had one, and this board has given GP44 to audio again --
+# so the UART is opt-in, and without it printf goes nowhere.
+if(UART_CONSOLE)
+    pico_enable_stdio_uart(frank-xt8086 1)
+else()
+    pico_enable_stdio_uart(frank-xt8086 0)
+endif()
 pico_enable_stdio_usb(frank-xt8086 0)
 
 # ---------------------------------------------------------------------------

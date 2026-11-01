@@ -283,16 +283,21 @@ bool handleScancode(const uint8_t ps2scancode) {
     /*
      * Hold the speaker quiet before anything else.
      *
-     * A reset leaves every pin an input, so GP46 floats until audio_init
-     * claims it -- and it is the input of an amplifier, which makes noise
-     * out of whatever it picks up. That is the hiss on reboot. Driving it
-     * low costs two instructions and covers the whole of startup, which
+     * A reset leaves every pin an input, so the audio pins float until
+     * audio_init claims them -- and each is the input of an amplifier, which makes noise
+     * out of whatever it picks up. That is the hiss on reboot. Driving
+     * them low costs a few instructions and covers the whole of startup, which
      * is otherwise the better part of a second of PSRAM, video and card
-     * initialisation with nothing holding the pin.
+     * initialisation with nothing holding the pins.
      */
-    gpio_init(BEEPER_PIN);
-    gpio_set_dir(BEEPER_PIN, GPIO_OUT);
-    gpio_put(BEEPER_PIN, 0);
+    gpio_init(AUDIO_L_PIN);
+    gpio_set_dir(AUDIO_L_PIN, GPIO_OUT);
+    gpio_put(AUDIO_L_PIN, 0);
+#ifdef AUDIO_R_PIN
+    gpio_init(AUDIO_R_PIN);
+    gpio_set_dir(AUDIO_R_PIN, GPIO_OUT);
+    gpio_put(AUDIO_R_PIN, 0);
+#endif
 
     vreg_disable_voltage_limit();
     vreg_set_voltage(VREG_VOLTAGE_1_65);
@@ -320,7 +325,7 @@ bool handleScancode(const uint8_t ps2scancode) {
     cmos_init();
 
     // The OPL2 allocates, so it also belongs before core 1 starts. The
-    // DAC likewise claims DMA channels and takes over GP46, which the
+    // DAC likewise claims DMA channels and takes over the audio pins, which the
     // guest can start writing to the moment the CPU is out of reset.
     adlib_init(AUDIO_RATE_HZ);
     audio_init();

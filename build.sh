@@ -12,7 +12,8 @@
 # is `./build.sh` and the uncommon case does not need a second script:
 #
 #   CPU_SPEED=252 ./build.sh          # the conservative clock
-#   SERIAL_CONSOLE=ON ./build.sh      # screen mirror over UART0
+#   UART_CONSOLE=ON ./build.sh        # console on GP44/45; mono audio
+#   UART_CONSOLE=ON SERIAL_CONSOLE=ON ./build.sh   # plus screen mirror
 #   CLEAN=1 ./build.sh                # from scratch
 #
 set -euo pipefail
@@ -30,6 +31,7 @@ BUILD_DIR="${BUILD_DIR:-build}"
 BOARD="${BOARD:-frank_xt8086}"
 CPU_SPEED="${CPU_SPEED:-504}"
 PSRAM_SPEED="${PSRAM_SPEED:-166}"
+UART_CONSOLE="${UART_CONSOLE:-OFF}"
 SERIAL_CONSOLE="${SERIAL_CONSOLE:-OFF}"
 BEEPER_SWEEP="${BEEPER_SWEEP:-OFF}"
 CLEAN="${CLEAN:-0}"
@@ -38,13 +40,14 @@ CLEAN="${CLEAN:-0}"
 
 echo "=== frank-xt8086 ==="
 echo "  board ${BOARD}   CPU ${CPU_SPEED} MHz   PSRAM ${PSRAM_SPEED} MHz"
-echo "  serial console ${SERIAL_CONSOLE}   beeper sweep ${BEEPER_SWEEP}"
+echo "  uart console ${UART_CONSOLE}   serial console ${SERIAL_CONSOLE}   beeper sweep ${BEEPER_SWEEP}"
 echo
 
 cmake -S src/app -B "${BUILD_DIR}" \
       -DPICO_BOARD="${BOARD}" \
       -DCPU_SPEED="${CPU_SPEED}" \
       -DPSRAM_SPEED="${PSRAM_SPEED}" \
+      -DUART_CONSOLE="${UART_CONSOLE}" \
       -DSERIAL_CONSOLE="${SERIAL_CONSOLE}" \
       -DBEEPER_SWEEP="${BEEPER_SWEEP}" \
       ${BUS_TRACE_PIN:+-DBUS_TRACE_PIN="${BUS_TRACE_PIN}"}
@@ -70,6 +73,7 @@ if [[ "${ALL:-1}" == "1" ]]; then
           -DPICO_BOARD="${BOARD}" \
           -DCPU_SPEED="${CPU_SPEED}" \
           -DPSRAM_SPEED="${PSRAM_SPEED}" \
+          -DUART_CONSOLE=ON \
           -DSERIAL_CONSOLE=ON \
           >/dev/null
     cmake --build "${BUILD_DIR}-console" -j"$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)" \

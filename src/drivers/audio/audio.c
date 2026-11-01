@@ -18,7 +18,7 @@
 #include <pico/time.h>
 
 #include "adlib.h"
-#include "xt8086.h"   // BEEPER_PIN
+#include "xt8086.h"   // AUDIO_L_PIN, AUDIO_R_PIN
 
 // 8-bit duty resolution: wrap 255 at clkdiv 1 puts the carrier at
 // sys_clk/256, about 1.97 MHz at 504 MHz. Far enough above the audio band
@@ -27,11 +27,26 @@
 #define PWM_WRAP         255u
 #define PWM_MID          128u
 
+// Master volume on the final mix, both sources and both pins: 80 %.
+// Applied before the clip, so it also buys back headroom rather than
+// just scaling down a signal that already clipped.
+#define MASTER_GAIN_NUM  4
+#define MASTER_GAIN_DEN  5
+
 // The PIT's input clock, as the 8253 model uses it.
 #define PIT_HZ           1193182u
 
-static uint     slice, chan;
-static int      dma_a = -1, dma_b = -1;
+#ifdef AUDIO_R_PIN
+#define AUDIO_PINS 2u
+static const uint pins[AUDIO_PINS] = { AUDIO_L_PIN, AUDIO_R_PIN };
+#else
+#define AUDIO_PINS 1u
+static const uint pins[AUDIO_PINS] = { AUDIO_L_PIN };
+#endif
+
+// One ping-pong pair of DMA channels per pin, both pairs reading the same
+// two buffers off the same pacing timer. dma[p][0] plays buf[0].
+static int      dma[AUDIO_PINS][2];
 static uint     pacer;
 
 // Two buffers of PWM levels, ping-ponged by the two DMA channels.
@@ -67,6 +82,9 @@ static int32_t opl_envelope = OPL_ENVELOPE_FLOOR;
 // --- speaker state, written from the bus interrupt -------------------------
 static volatile uint16_t spk_reload = 0;
 static volatile bool     spk_on     = false;
+// Square-wave mode until the guest says otherwise: that is what every
+// BIOS programs before its beep, and what audio_beep() needs.
+static volatile uint8_t  spk_mode   = 3;
 
 // Square-wave phase, advanced per sample on core 0.
 static uint32_t spk_phase;
@@ -75,6 +93,7 @@ void audio_set_enabled(const bool on) { enabled = on; }
 
 void audio_speaker_divisor(const uint16_t reload) { spk_reload = reload; }
 void audio_speaker_gate(const bool on)            { spk_on = on; }
+void audio_speaker_mode(const uint8_t mode)       { spk_mode = mode; }
 
 // ---------------------------------------------------------------------------
 // DMA
@@ -93,29 +112,34 @@ void audio_speaker_gate(const bool on)            { spk_on = on; }
  * video does not.
  */
 static void dma_isr(void) {
-    // Whichever channel just finished, the buffer it drained is now ours.
-    if (dma_hw->ints1 & (1u << dma_a)) {
-        dma_hw->ints1 = 1u << dma_a;
-        dma_channel_set_read_addr(dma_a, buf[0], false);  // rearm for next time
-        refill = 0;
-    }
-    if (dma_hw->ints1 & (1u << dma_b)) {
-        dma_hw->ints1 = 1u << dma_b;
-        dma_channel_set_read_addr(dma_b, buf[1], false);
-        refill = 1;
+    // Whichever channel just finished, rearm it for next time. Every
+    // channel needs that, but only the left pair says a buffer is ours:
+    // the right pair runs off the same DREQ and lags it by a few bus
+    // cycles at most, so it has finished the buffer too by the time a
+    // refill gets anywhere near it.
+    for (uint p = 0; p < AUDIO_PINS; p++) {
+        for (int i = 0; i < 2; i++) {
+            const uint32_t bit = 1u << dma[p][i];
+            if (!(dma_hw->ints1 & bit)) continue;
+            dma_hw->ints1 = bit;
+            dma_channel_set_read_addr(dma[p][i], buf[i], false);
+            if (p == 0) refill = i;
+        }
     }
 }
 
 void audio_init(void) {
-    slice = pwm_gpio_to_slice_num(BEEPER_PIN);
-    chan  = pwm_gpio_to_channel(BEEPER_PIN);
-
-    gpio_set_function(BEEPER_PIN, GPIO_FUNC_PWM);
-    pwm_config c = pwm_get_default_config();
-    pwm_config_set_clkdiv_int(&c, 1);
-    pwm_config_set_wrap(&c, PWM_WRAP);
-    pwm_init(slice, &c, true);
-    pwm_set_chan_level(slice, chan, PWM_MID);
+    // GP44 and GP46 are on different slices (10 and 11), so each pin gets
+    // its own slice setup and, below, its own DMA pair.
+    for (uint p = 0; p < AUDIO_PINS; p++) {
+        const uint slice = pwm_gpio_to_slice_num(pins[p]);
+        gpio_set_function(pins[p], GPIO_FUNC_PWM);
+        pwm_config c = pwm_get_default_config();
+        pwm_config_set_clkdiv_int(&c, 1);
+        pwm_config_set_wrap(&c, PWM_WRAP);
+        pwm_init(slice, &c, true);
+        pwm_set_chan_level(slice, pwm_gpio_to_channel(pins[p]), PWM_MID);
+    }
 
     for (int i = 0; i < 2; i++)
         for (uint32_t s = 0; s < AUDIO_BLOCK; s++) buf[i][s] = PWM_MID;
@@ -136,35 +160,47 @@ void audio_init(void) {
     const uint32_t den = (clock_get_hz(clk_sys) + AUDIO_RATE_HZ / 2) / AUDIO_RATE_HZ;
     dma_timer_set_fraction(pacer, 1, (uint16_t)(den > 0xFFFFu ? 0xFFFFu : den));
 
-    dma_a = dma_claim_unused_channel(true);
-    dma_b = dma_claim_unused_channel(true);
+    // Each channel plays one buffer into its pin's PWM compare register,
+    // then chains to the other of its pair. The pairs free-run; the
+    // interrupt only says which buffer became ours, it does not restart
+    // anything.
+    uint32_t start = 0;
+    for (uint p = 0; p < AUDIO_PINS; p++) {
+        const uint slice = pwm_gpio_to_slice_num(pins[p]);
+        volatile void *cc = &((uint16_t *)&pwm_hw->slice[slice].cc)[pwm_gpio_to_channel(pins[p])];
 
-    // Each channel plays one buffer into the PWM compare register, then
-    // chains to the other. The pair free-runs; the interrupt only says
-    // which buffer became ours, it does not restart anything.
-    volatile void *cc = &((uint16_t *)&pwm_hw->slice[slice].cc)[chan];
+        dma[p][0] = dma_claim_unused_channel(true);
+        dma[p][1] = dma_claim_unused_channel(true);
 
-    for (int i = 0; i < 2; i++) {
-        const int ch    = i ? dma_b : dma_a;
-        const int other = i ? dma_a : dma_b;
-        dma_channel_config cfg = dma_channel_get_default_config(ch);
-        channel_config_set_transfer_data_size(&cfg, DMA_SIZE_16);
-        channel_config_set_read_increment(&cfg, true);
-        channel_config_set_write_increment(&cfg, false);
-        channel_config_set_dreq(&cfg, dma_get_timer_dreq(pacer));
-        channel_config_set_chain_to(&cfg, other);
-        dma_channel_configure(ch, &cfg, cc, buf[i], AUDIO_BLOCK, false);
-        dma_channel_set_irq1_enabled(ch, true);
+        for (int i = 0; i < 2; i++) {
+            const int ch = dma[p][i];
+            dma_channel_config cfg = dma_channel_get_default_config(ch);
+            channel_config_set_transfer_data_size(&cfg, DMA_SIZE_16);
+            channel_config_set_read_increment(&cfg, true);
+            channel_config_set_write_increment(&cfg, false);
+            channel_config_set_dreq(&cfg, dma_get_timer_dreq(pacer));
+            channel_config_set_chain_to(&cfg, dma[p][i ^ 1]);
+            dma_channel_configure(ch, &cfg, cc, buf[i], AUDIO_BLOCK, false);
+            dma_channel_set_irq1_enabled(ch, true);
+        }
+        start |= 1u << dma[p][0];
     }
 
     irq_set_exclusive_handler(DMA_IRQ_1, dma_isr);
     irq_set_enabled(DMA_IRQ_1, true);
 
+    // Together, so the two pins start on the same sample.
     running = true;
-    dma_channel_start(dma_a);
+    dma_start_channel_mask(start);
 
-    printf("[audio] PWM DAC on GP%d, %lu Hz, %u-sample blocks\n",
-           BEEPER_PIN, (unsigned long)(clock_get_hz(clk_sys) / den), (unsigned)AUDIO_BLOCK);
+#ifdef AUDIO_R_PIN
+    printf("[audio] PWM DAC on GP%d/GP%d (L/R), %lu Hz, %u-sample blocks\n",
+           AUDIO_L_PIN, AUDIO_R_PIN,
+#else
+    printf("[audio] PWM DAC on GP%d (mono), %lu Hz, %u-sample blocks\n",
+           AUDIO_L_PIN,
+#endif
+           (unsigned long)(clock_get_hz(clk_sys) / den), (unsigned)AUDIO_BLOCK);
 }
 
 // ---------------------------------------------------------------------------
@@ -187,7 +223,8 @@ static void fill(const int which) {
     const uint32_t reload = spk_reload ? spk_reload : 65536u;
     const uint32_t rate   = clock_get_hz(clk_sys) / ((clock_get_hz(clk_sys) + AUDIO_RATE_HZ / 2) / AUDIO_RATE_HZ);
     const uint32_t half   = (uint32_t)(((uint64_t)reload * rate) / (PIT_HZ * 2u));
-    const bool     beep   = spk_on && half > 0;
+    // Mode 3 or its alias 7; see audio_speaker_mode() for the rest.
+    const bool     beep   = spk_on && (spk_mode & 3u) == 3u && half > 0;
 
     for (uint32_t i = 0; i < AUDIO_BLOCK; i++) {
         int32_t s = 0;
@@ -255,6 +292,7 @@ static void fill(const int which) {
         // Signed 16-bit to an 8-bit unsigned duty, clipped rather than
         // wrapped: a wrap turns a loud passage into a burst of noise, and
         // clipping at least sounds like the thing that was too loud.
+        s = s * MASTER_GAIN_NUM / MASTER_GAIN_DEN;
         s >>= 8;
         if (s >  127) s =  127;
         if (s < -128) s = -128;
@@ -276,9 +314,11 @@ void audio_beep(const uint32_t freq_hz, const uint32_t ms) {
     // before the 8086 exists, so there is nothing to conflict with.
     const uint16_t saved_reload = spk_reload;
     const bool     saved_gate   = spk_on;
+    const uint8_t  saved_mode   = spk_mode;
 
     spk_reload = (uint16_t)(PIT_HZ / freq_hz);
     spk_on     = true;
+    spk_mode   = 3;
     spk_phase  = 0;
 
     const absolute_time_t until = make_timeout_time_ms(ms);
@@ -286,6 +326,7 @@ void audio_beep(const uint32_t freq_hz, const uint32_t ms) {
 
     spk_reload = saved_reload;
     spk_on     = saved_gate;
+    spk_mode   = saved_mode;
     // One more block so the buffer that is about to play is silent rather
     // than the tail of the tone repeating until something else fills it.
     audio_task();

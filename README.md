@@ -86,7 +86,8 @@ environment variables to `build.sh`:
 |----------|---------|--------------|
 | `CPU_SPEED` | `504` | System clock, MHz. **See below.** |
 | `PSRAM_SPEED` | `166` | Ceiling for the QSPI PSRAM clock, MHz |
-| `SERIAL_CONSOLE` | `OFF` | Mirror the text screen over UART0, accept keys |
+| `UART_CONSOLE` | `OFF` | Console on UART0 (GP44/45); audio drops to mono |
+| `SERIAL_CONSOLE` | `OFF` | Mirror the text screen over UART0, accept keys (needs `UART_CONSOLE=ON`) |
 | `BUS_TRACE_PIN` | unset | GPIO that goes low on an unmapped access |
 | `BEEPER_SWEEP` | `OFF` | Boot sweep for finding a buzzer's resonance |
 | `CLEAN` | `0` | Delete the build tree first |
@@ -131,7 +132,13 @@ order, as `debug.sh` does it, rather than breaking on a reset vector.
 
 ### UART — the console
 
-stdio is **UART0 on J1** at 115200 8N1: pin 1 TX, pin 2 GND, pin 3 RX.
+**Off by default.** On the current board GP44 is the right audio channel
+(PWM_R), and a UART there plays every `printf` as crackle in the right
+channel and the speaker. A default build is stereo and `printf` goes
+nowhere. `UART_CONSOLE=ON ./build.sh` puts UART0 back on GP44/45 for the
+J1 board (or a bodge wire), and the audio drops to mono on GP46.
+
+With it on, stdio is **UART0 on J1** at 115200 8N1: pin 1 TX, pin 2 GND, pin 3 RX.
 
 ```sh
 ./console.sh                    # picocom or screen on the probe's CDC port

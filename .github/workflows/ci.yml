@@ -87,5 +87,5 @@ jobs:
           PICO_SDK_PATH: /home/runner/pico-sdk
         run: |
           cmake -S src/app -B build-252 -DPICO_BOARD=frank_xt8086 \
-                -DCPU_SPEED=252 -DSERIAL_CONSOLE=ON
+                -DCPU_SPEED=252 -DUART_CONSOLE=ON -DSERIAL_CONSOLE=ON
           cmake --build build-252 -j"$(nproc)"

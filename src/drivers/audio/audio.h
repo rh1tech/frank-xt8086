@@ -7,12 +7,12 @@
  */
 
 /*
- * One speaker pin, two sound sources.
+ * Two audio pins, two sound sources.
  *
- * GP46 is all the audio this board has — JP1/JP2/JP3 route it to the HDMI
- * encoder, the 3.5 mm jack or the buzzer, one at a time. The PC speaker
- * and the OPL2 both want it, so it stops being a square-wave output and
- * becomes a PWM DAC: a ~1.97 MHz carrier whose duty cycle is rewritten at
+ * GP46 is PWM_L and GP44 PWM_R (GP46 alone with UART_CONSOLE=ON; see
+ * xt8086.h). Both sources are mono, so both pins play the same mix. The
+ * PC speaker and the OPL2 both want them, so they stop being a
+ * square-wave output and become a PWM DAC: a ~1.97 MHz carrier whose duty cycle is rewritten at
  * the sample rate by DMA, with both sources mixed in software.
  *
  * That is a strict improvement even ignoring the OPL. The speaker was a
@@ -43,9 +43,9 @@
 #define AUDIO_BLOCK      256u
 
 /*
- * Take over GP46 and start the DAC running.
+ * Take over the audio pins and start the DAC running.
  *
- * Claims two DMA channels and one DMA pacing timer. Must run before core
+ * Claims two DMA channels per pin and one DMA pacing timer. Must run before core
  * 1 releases the CPU: it allocates, and it reprograms the pin the guest
  * can start writing to the moment the 8086 is out of reset.
  */
@@ -64,11 +64,23 @@ void audio_task(void);
 // What the emulated chips tell us
 // ---------------------------------------------------------------------------
 //
-// Both of these are called from the bus interrupt, so both do nothing but
+// All of these are called from the bus interrupt, so all do nothing but
 // store a number. The waveform is generated later, on core 0.
 
 // PIT channel 2's reload value: the speaker's frequency divisor.
 void audio_speaker_divisor(uint16_t reload);
+
+/*
+ * PIT channel 2's operating mode, bits 1-3 of its control word.
+ *
+ * Only mode 3 (and its alias 7) is a square wave. The others leave OUT
+ * sitting at one level -- modes 0, 1, 4 and 5 change it once per count,
+ * modes 2 and 6 dip it for a single 0.84 us input clock per period -- so
+ * on a real PC they are a click at most. Loaders and timing loops use
+ * channel 2 that way with port 61h's speaker bits left set, and playing
+ * the count as a tone turned every one of them into a buzz.
+ */
+void audio_speaker_mode(uint8_t mode);
 
 // Port 61h bits 0 and 1: the speaker gate.
 void audio_speaker_gate(bool on);

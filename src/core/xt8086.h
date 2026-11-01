@@ -145,11 +145,27 @@
 #define SDCARD_SCK_PIN   42
 #define SDCARD_MOSI_PIN  43
 
-// Console UART (J1: pin 1 TX, pin 3 RX). GP44/45 land back on UART0.
+/*
+ * GP44 is the right audio channel or the console, never both.
+ *
+ * The board's audio input is stereo: GP46 drives PWM_L and GP44 drives
+ * PWM_R, each through a 1k/10n filter into one half of the LM358 buffer
+ * and on to the jack, HDMI and the PAM8403. The firmware was mono, and it
+ * had left UART0 TX on GP44 from the board that had a J1 header there --
+ * so every printf went out the right channel as 115200-baud crackle, in
+ * step with whatever the firmware happened to be logging.
+ *
+ * UART_CONSOLE=ON gives GP44 back to UART0 (TX; GP45 RX), for the old
+ * J1 board or a probe on a bodge wire, and the audio goes mono on GP46.
+ */
+#if UART_CONSOLE
 #define UART_TX_PIN      44
 #define UART_RX_PIN      45
+#else
+#define AUDIO_R_PIN      44             // PWM_R
+#endif
 
-#define BEEPER_PIN       46             // PC speaker / HDMI audio / jack
+#define AUDIO_L_PIN      46             // PWM_L
 #define PSRAM_CS_PIN     47             // ESP-PSRAM64H (U8) on XIP CS1
 
 // ---------------------------------------------------------------------------
