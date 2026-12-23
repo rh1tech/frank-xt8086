@@ -14,45 +14,45 @@
       "excerpt": "For the xt8086 board, which has a real Intel 8086 or NEC V20 on it.",
       "summary": "For the xt8086 board, which has a real Intel 8086 or NEC V20 on it. The RP2350 plays the rest of the PC: memory, video, disks and serial port.",
       "highlights": [
-        "A real 8086 or V20 CPU; the RP2350B is the chipset.",
-        "Boots MS-DOS and DR-DOS from disk images.",
-        "For the xt8086 beta board (frank-lab)."
+        "The processor in the socket is real; the RP2350 answers it on the bus.",
+        "Starts MS-DOS and DR-DOS from disk images on the SD card.",
+        "Only for the xt8086 board."
       ]
     },
     "ru": {
       "excerpt": "Для платы xt8086, на которой стоит настоящий Intel 8086 или NEC V20.",
       "summary": "Для платы xt8086, на которой стоит настоящий Intel 8086 или NEC V20. RP2350 изображает остальной компьютер: память, видео, диски и последовательный порт.",
       "highlights": [
-        "Настоящий процессор 8086 или V20; RP2350B — чипсет.",
-        "Загружает MS-DOS и DR-DOS с образов дисков.",
-        "Для платы xt8086 beta (frank-lab)."
+        "Процессор в панельке настоящий; по шине ему отвечает RP2350.",
+        "Загружает MS-DOS и DR-DOS с образов дисков на SD-карте.",
+        "Только для платы xt8086."
       ]
     },
     "uk": {
       "excerpt": "Для плати xt8086, на якій стоїть справжній Intel 8086 або NEC V20.",
       "summary": "Для плати xt8086, на якій стоїть справжній Intel 8086 або NEC V20. RP2350 вдає решту комп’ютера: пам’ять, відео, диски й послідовний порт.",
       "highlights": [
-        "Справжній процесор 8086 або V20; RP2350B — чипсет.",
-        "Завантажує MS-DOS і DR-DOS з образів дисків.",
-        "Для плати xt8086 beta (frank-lab)."
+        "Процесор у панельці справжній; по шині йому відповідає RP2350.",
+        "Завантажує MS-DOS і DR-DOS з образів дисків на SD-картці.",
+        "Лише для плати xt8086."
       ]
     },
     "be": {
       "excerpt": "Для платы xt8086, на якой стаіць сапраўдны Intel 8086 або NEC V20.",
       "summary": "Для платы xt8086, на якой стаіць сапраўдны Intel 8086 або NEC V20. RP2350 замяняе астатні камп’ютар: памяць, відэа, дыскі і паслядоўны порт.",
       "highlights": [
-        "Сапраўдны працэсар 8086 або V20; RP2350B — чыпсэт.",
-        "Загружае MS-DOS і DR-DOS з вобразаў дыскаў.",
-        "Для платы xt8086 beta (frank-lab)."
+        "Працэсар у панэльцы сапраўдны; па шыне яму адказвае RP2350.",
+        "Загружае MS-DOS і DR-DOS з вобразаў дыскаў на SD-картцы.",
+        "Толькі для платы xt8086."
       ]
     },
     "de": {
       "excerpt": "Für die Platine xt8086, auf der ein echter Intel 8086 oder NEC V20 sitzt.",
       "summary": "Für die Platine xt8086, auf der ein echter Intel 8086 oder NEC V20 sitzt. Den Rest des PCs übernimmt der RP2350: Speicher, Bild, Laufwerke und serielle Schnittstelle.",
       "highlights": [
-        "Eine echte 8086- oder V20-CPU; der RP2350B ist der Chipsatz.",
-        "Bootet MS-DOS und DR-DOS von Disk-Images.",
-        "Für die xt8086-beta-Platine (frank-lab)."
+        "Der Prozessor im Sockel ist echt; auf dem Bus antwortet ihm der RP2350.",
+        "Startet MS-DOS und DR-DOS von Disketten-Images auf der SD-Karte.",
+        "Nur für die Platine xt8086."
       ]
     }
   },
