@@ -12,6 +12,7 @@
 #include "hid_app.h"
 #include <stdio.h>
 #include "tusb.h"
+extern void hcd_rp2040_in_listen(void);   /* drivers/tinyusb */
 #include "class/hid/hid.h"
 #include "pico/util/queue.h"
 #include "uart16550.h"  // Для отправки данных мыши через COM1
@@ -434,6 +435,7 @@ void keyboard_inject(const uint8_t xt_scancode) {
 
 void keyboard_tick(void) {
     tuh_task();
+    hcd_rp2040_in_listen();   /* a device muted by a lost ACK is heard again */
     typematic_task();
     mouse_flush();
 

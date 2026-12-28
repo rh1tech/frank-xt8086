@@ -47,6 +47,9 @@ set(CMAKE_C_STANDARD 23)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_STANDARD 23)
 
+# TinyUSB from frank-sdk (its VENDORED.md): the Pico SDK's own host driver panics
+# on a USB error, and goes deaf to a device after one lost ACK
+set(PICO_TINYUSB_PATH ${CMAKE_CURRENT_LIST_DIR}/../drivers/tinyusb)
 pico_sdk_init()
 
 message(STATUS "frank-xt8086 ${XT8086_VERSION} for ${PICO_BOARD}")
