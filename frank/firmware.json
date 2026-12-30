@@ -7,7 +7,7 @@
   "authors": [
     "Mikhail Matveev"
   ],
-  "psram": "none",
+  "psram": "required",
   "audio": [],
   "text": {
     "en": {
